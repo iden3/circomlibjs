@@ -8,9 +8,15 @@
 // Optimization is taken from https://github.com/filecoin-project/neptune
 
 import assert from "assert";
-import { getCurveFromName }  from "ffjavascript";
+import { buildCurve, normalizeCurveName } from "./curves.js";
 
-import poseidonConstants from "./poseidon_constants_opt.js";
+import poseidonConstantsBn128 from "./poseidon_constants_opt.js";
+import poseidonConstantsBls12381 from "./poseidon_constants_opt_bls12381.js";
+
+const poseidonConstants = {
+    bn128: poseidonConstantsBn128,
+    bls12381: poseidonConstantsBls12381
+};
 
 function unsringifyConstants(Fr, o) {
     if ((typeof(o) == "string") && (/^[0-9]+$/.test(o) ))  {
@@ -32,12 +38,13 @@ function unsringifyConstants(Fr, o) {
     }
 }
 
-export default async function buildPoseidon() {
-    const bn128 = await getCurveFromName("bn128", true);
+export default async function buildPoseidon(curveName) {
+    curveName = normalizeCurveName(curveName);
+    const curve = await buildCurve(curveName);
 
-    const F = bn128.Fr;
+    const F = curve.Fr;
 
-    const opt = unsringifyConstants(F, poseidonConstants);
+    const opt = unsringifyConstants(F, poseidonConstants[curveName]);
 
     const N_ROUNDS_F = 8;
     const N_ROUNDS_P = [56, 57, 56, 60, 60, 63, 64, 63, 60, 66, 60, 65, 70, 60, 64, 68];

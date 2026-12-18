@@ -7,9 +7,14 @@ import { utils } from "ffjavascript";
 const { unstringifyBigInts } = utils;
 import {keccak_256} from "@noble/hashes/sha3";
 import {bytesToHex} from '@noble/hashes/utils';
-import poseidonConstants from "./poseidon_constants.js";
+import poseidonConstantsBn128 from "./poseidon_constants.js";
+import poseidonConstantsBls12381 from "./poseidon_constants_bls12381.js";
+import { getCurveParams } from "./curves.js";
 
-const { C:K, M } = unstringifyBigInts(poseidonConstants);
+const poseidonConstants = {
+    bn128: unstringifyBigInts(poseidonConstantsBn128),
+    bls12381: unstringifyBigInts(poseidonConstantsBls12381)
+};
 
 const N_ROUNDS_F = 8;
 const N_ROUNDS_P = [56, 57, 56, 60, 60, 63, 64, 63];
@@ -20,9 +25,11 @@ function toHex256(a) {
     return "0x" + S;
 }
 
-export function createCode(nInputs) {
+export function createCode(nInputs, curveName) {
 
     if (( nInputs<1) || (nInputs>8)) throw new Error("Invalid number of inputs. Must be 1<=nInputs<=8");
+    const curve = getCurveParams(curveName);
+    const { C:K, M } = poseidonConstants[curve.name];
     const t = nInputs + 1;
     const nRoundsF = N_ROUNDS_F;
     const nRoundsP = N_ROUNDS_P[t - 2];
@@ -117,7 +124,7 @@ export function createCode(nInputs) {
 
     saveM();
 
-    C.push("0x30644e72e131a029b85045b68181585d2833e84879b9709143e1f593f0000001");  // q
+    C.push(curve.r);  // q
 
     // Load t values from the call data.
     // The function has a single array param

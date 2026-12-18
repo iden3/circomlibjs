@@ -1,16 +1,24 @@
 
-import poseidonConstants from "./poseidon_constants_opt.js";
+import poseidonConstantsBn128 from "./poseidon_constants_opt.js";
+import poseidonConstantsBls12381 from "./poseidon_constants_opt_bls12381.js";
 
-import { getCurveFromName, Scalar, F1Field } from "ffjavascript";
+import { Scalar, F1Field } from "ffjavascript";
+import { buildCurve, getCurveParams, normalizeCurveName } from "./curves.js";
 
-export async function buildPoseidon() {
-    const bn128 = await getCurveFromName("bn128", true, buildPoseidonWasm);
+const allPoseidonConstants = {
+    bn128: poseidonConstantsBn128,
+    bls12381: poseidonConstantsBls12381
+};
 
-    const F = bn128.Fr;
+export async function buildPoseidon(curveName) {
+    curveName = normalizeCurveName(curveName);
+    const curve = await buildCurve(curveName, (module) => buildPoseidonWasm(module, curveName));
 
-    const pState = bn128.tm.alloc(32);
-    const pIn = bn128.tm.alloc(32*16);
-    const pOut = bn128.tm.alloc(32*17);
+    const F = curve.Fr;
+
+    const pState = curve.tm.alloc(32);
+    const pIn = curve.tm.alloc(32*16);
+    const pOut = curve.tm.alloc(32*17);
 
     const poseidon = (arr, state, nOut) => {
         let buff;
@@ -24,7 +32,7 @@ export async function buildPoseidon() {
             n = buff.byteLength / 32;
             if (n*32 != buff.byteLength) throw new Error("Invalid input buff size");
         }
-        bn128.tm.setBuff(pIn, buff);
+        curve.tm.setBuff(pIn, buff);
 
         if ((n<1)||(n>16)) throw new Error("Invalid poseidon size");
 
@@ -33,16 +41,16 @@ export async function buildPoseidon() {
         } else {
             state = F.e(state);
         }
-        bn128.tm.setBuff(pState, state);
+        curve.tm.setBuff(pState, state);
         nOut = nOut || 1;
 
-        bn128.tm.instance.exports.poseidon(pState, pIn, n, pOut, nOut);
+        curve.tm.instance.exports.poseidon(pState, pIn, n, pOut, nOut);
         if (nOut == 1) {
-            return bn128.tm.getBuff(pOut, 32);
+            return curve.tm.getBuff(pOut, 32);
         } else {
             const out = [];
             for (let i=0; i<nOut; i++) {
-                out.push(bn128.tm.getBuff(pOut+i*32, 32));
+                out.push(curve.tm.getBuff(pOut+i*32, 32));
             }
             return out
         }
@@ -53,9 +61,23 @@ export async function buildPoseidon() {
 }
 
 
-export function buildPoseidonWasm(module) {
+// Plugin for the wasm module of a curve:  getCurveFromName(name, true, buildPoseidonWasm)
+//
+// ffjavascript calls it with the module only, so the curve is the one that the module has
+// been built for. curveName is optional, and if it is given it must be that one.
+export function buildPoseidonWasm(module, curveName) {
+    const moduleCurves = ["bn128", "bls12381"].filter((name) => module && module.modules && module.modules[name]);
+    if (moduleCurves.length != 1) {
+        throw new Error("circomlibjs: buildPoseidonWasm: the module is not of a supported curve");
+    }
+    if ((curveName !== undefined) && (curveName !== null) && (normalizeCurveName(curveName) != moduleCurves[0])) {
+        throw new Error(`circomlibjs: buildPoseidonWasm: the module is of the curve ${moduleCurves[0]}, not of ${normalizeCurveName(curveName)}`);
+    }
+    curveName = moduleCurves[0];
 
-    const F = new F1Field(Scalar.e("21888242871839275222246405745257275088548364400416034343698204186575808495617"));
+    const poseidonConstants = allPoseidonConstants[curveName];
+
+    const F = new F1Field(Scalar.e(getCurveParams(curveName).r));
 
     const pointers = {
         C: [],

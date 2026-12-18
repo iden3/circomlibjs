@@ -6,12 +6,12 @@ import buildMimcSponge from "./mimcsponge.js";
 import buildPedersenHash from "./pedersen_hash.js";
 import { buildPoseidon } from "./poseidon_wasm.js";
 
-export default async function buildEddsa() {
-    const babyJub = await buildBabyJub("bn128");
-    const pedersenHash = await buildPedersenHash();
-    const mimc7 = await buildMimc7();
-    const poseidon = await buildPoseidon();
-    const mimcSponge = await buildMimcSponge();
+export default async function buildEddsa(curveName) {
+    const babyJub = await buildBabyJub(curveName);
+    const pedersenHash = await buildPedersenHash(curveName);
+    const mimc7 = await buildMimc7(curveName);
+    const poseidon = await buildPoseidon(curveName);
+    const mimcSponge = await buildMimcSponge(curveName);
     return new Eddsa(babyJub, pedersenHash, mimc7, poseidon, mimcSponge);
 }
 

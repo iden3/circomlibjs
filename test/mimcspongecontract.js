@@ -18,12 +18,12 @@ describe("MiMC Sponge Smart contract test", () => {
 
     before(async () => {
         [account] = await ethers.getSigners();
-        mimcJS = await buildMimcSponge();
+        mimcJS = await buildMimcSponge("bn128");
     });
 
     it("Should deploy the contract", async () => {
 
-        const code = createCode(SEED, 220);
+        const code = createCode(SEED, 220, "bn128");
         const C = new ethers.ContractFactory(
             abi,
             code,
@@ -54,3 +54,40 @@ describe("MiMC Sponge Smart contract test", () => {
     });
 });
 
+
+describe("MiMC Sponge Smart contract test bls12381", () => {
+    let mimc;
+    let mimcJS;
+    let account;
+
+    before(async () => {
+        [account] = await ethers.getSigners();
+        mimcJS = await buildMimcSponge("bls12381");
+    });
+
+    it("Should deploy the contract", async () => {
+        const code = createCode(SEED, 220, "bls12381");
+        const C = new ethers.ContractFactory(
+            abi,
+            code,
+            account
+          );
+
+        mimc = await C.deploy();
+    });
+
+    it("Should calculate the mimc correctly", async () => {
+        const r = mimcJS.F.p;
+        const inputs = [
+            [1n, 2n, 3n],
+            [0n, 0n, 0n],
+            [r - 1n, r - 2n, r - 3n],
+        ];
+        for (const [xL, xR, k] of inputs) {
+            const res = await mimc["MiMCSponge"](xL, xR, k);
+            const res2 = mimcJS.hash(xL, xR, k);
+            assert.equal(res.xL.toString(), mimcJS.F.toString(res2.xL));
+            assert.equal(res.xR.toString(), mimcJS.F.toString(res2.xR));
+        }
+    });
+});

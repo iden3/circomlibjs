@@ -2,9 +2,9 @@ import { Scalar } from "ffjavascript";
 import SMTMemDB from "./smt_memdb.js";
 import getHashes from "./smt_hashes_poseidon.js";
 
-export async function buildSMT(db, root) {
+export async function buildSMT(db, root, curveName) {
 
-    const {hash0, hash1,F} = await getHashes();
+    const {hash0, hash1,F} = await getHashes(curveName);
 
     return new SMT(db, root, hash0, hash1, F);
 }
@@ -300,8 +300,8 @@ export class SMT {
 }
 
 
-export async function newMemEmptyTrie() {
-    const {hash0, hash1,F} = await getHashes();
+export async function newMemEmptyTrie(curveName) {
+    const {hash0, hash1,F} = await getHashes(curveName);
     const db = new SMTMemDB(F);
     const rt = await db.getRoot();
     const smt = new SMT(db, rt, hash0, hash1, F);

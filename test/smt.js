@@ -5,16 +5,16 @@ import  {newMemEmptyTrie} from "../src/smt.js";
 
 const assert = chai.assert;
 
-describe("SMT Javascript test", function () {
+const smtTests = (curveName) => function () {
     let Fr;
     this.timeout(100000);
     before(async () => {
-        const babyjub = await buildBabyjub();
+        const babyjub = await buildBabyjub(curveName);
         Fr = babyjub.F;
     });
 
     it("Should insert 2 elements and empty them", async () => {
-        const tree = await newMemEmptyTrie();
+        const tree = await newMemEmptyTrie(curveName);
         const key1 = Fr.e(111);
         const value1 = Fr.e(222);
         const key2 = Fr.e(333);
@@ -31,12 +31,12 @@ describe("SMT Javascript test", function () {
     it("Should insert 3 elements in dferent order and should be the same", async () => {
         const keys = [Fr.e(8), Fr.e(9), Fr.e(32)];
         const values = [Fr.e(88), Fr.e(99), Fr.e(3232)];
-        const tree1 = await newMemEmptyTrie();
-        const tree2 = await newMemEmptyTrie();
-        const tree3 = await newMemEmptyTrie();
-        const tree4 = await newMemEmptyTrie();
-        const tree5 = await newMemEmptyTrie();
-        const tree6 = await newMemEmptyTrie();
+        const tree1 = await newMemEmptyTrie(curveName);
+        const tree2 = await newMemEmptyTrie(curveName);
+        const tree3 = await newMemEmptyTrie(curveName);
+        const tree4 = await newMemEmptyTrie(curveName);
+        const tree5 = await newMemEmptyTrie(curveName);
+        const tree6 = await newMemEmptyTrie(curveName);
 
         await tree1.insert(keys[0],values[0]);
         await tree1.insert(keys[1],values[1]);
@@ -125,7 +125,7 @@ describe("SMT Javascript test", function () {
             }
             return rArr;
         }
-        const tree = await newMemEmptyTrie();
+        const tree = await newMemEmptyTrie(curveName);
         const arr = [];
         const N = 100;
         for (let i=0; i<N; i++) {
@@ -145,8 +145,8 @@ describe("SMT Javascript test", function () {
     });
 
     it("Should test update", async () => {
-        const tree1 = await newMemEmptyTrie();
-        const tree2 = await newMemEmptyTrie();
+        const tree1 = await newMemEmptyTrie(curveName);
+        const tree2 = await newMemEmptyTrie(curveName);
 
         await tree1.insert(8,88);
         await tree1.insert(9,99,);
@@ -164,7 +164,7 @@ describe("SMT Javascript test", function () {
     });
 
     it("Should test update with same key-value", async () => {
-        const tree1 = await newMemEmptyTrie();
+        const tree1 = await newMemEmptyTrie(curveName);
 
         await tree1.insert(8,88);
         await tree1.update(8,88);
@@ -172,4 +172,7 @@ describe("SMT Javascript test", function () {
         const res = await tree1.db.get(tree1.root);
         assert.notEqual(res, undefined);
     });
-});
+};
+
+describe("SMT Javascript test", smtTests("bn128"));
+describe("SMT Javascript test bls12381", smtTests("bls12381"));

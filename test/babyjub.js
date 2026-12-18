@@ -18,7 +18,7 @@ describe("Baby Jub js test", function () {
     this.timeout(100000);
 
     before(async () => {
-        babyjub = await buildBabyjub();
+        babyjub = await buildBabyjub("bn128");
     });
 
     it("Should add point (0,1) and (0,1)", () => {

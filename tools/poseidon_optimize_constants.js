@@ -1,7 +1,16 @@
 import fs from "fs";
 import path from "path";
 import {Scalar, ZqField, utils} from "ffjavascript";
+import { getCurveParams } from "../src/curves.js";
 const { unstringifyBigInts } = utils;
+
+// Usage: node tools/poseidon_optimize_constants.js curve
+// curve is bls12381 or bn128
+
+const FILE_NAMES = {
+    bn128: ["poseidon_constants.json", "poseidon_constants_opt.js"],
+    bls12381: ["poseidon_constants_bls12381.json", "poseidon_constants_opt_bls12381.js"]
+};
 
 
 // Version to write in  hexadecimal
@@ -23,8 +32,6 @@ function stringifyBigInts(o) {
         return o;
     }
 }
-
-const { C, M } = unstringifyBigInts(JSON.parse(fs.readFileSync(path.join("src", "poseidon_constants.json"), "utf8")));
 
 const N_ROUNDS_F = 8;
 const N_ROUNDS_P = [56, 57, 56, 60, 60, 63, 64, 63, 60, 66, 60, 65, 70, 60, 64, 68];
@@ -268,8 +275,18 @@ function calculatePS(Fr, t, M) {
 
 
 async function run() {
-    // Prime bn128
-    const Fr = new ZqField(Scalar.fromString("21888242871839275222246405745257275088548364400416034343698204186575808495617"));
+    if (process.argv.length < 3) {
+        console.log("Usage: node tools/poseidon_optimize_constants.js curve");
+        console.log("curve is bls12381 (recommended) or bn128");
+        process.exit(1);
+    }
+
+    const curve = getCurveParams(process.argv[2]);
+    const [inFile, outFile] = FILE_NAMES[curve.name];
+
+    const { C, M } = unstringifyBigInts(JSON.parse(fs.readFileSync(path.join("src", inFile), "utf8")));
+
+    const Fr = new ZqField(Scalar.e(curve.r));
 
     let opt = {
         C: [],
@@ -289,7 +306,7 @@ async function run() {
 
     opt = stringifyBigInts(opt);
 
-    fs.writeFileSync(path.join( "src", "poseidon_constants_opt.js"), "export default " + JSON.stringify(opt, null, 1), "utf8");
+    fs.writeFileSync(path.join( "src", outFile), "export default " + JSON.stringify(opt, null, 1), "utf8");
 }
 
 run().then(()=> {
