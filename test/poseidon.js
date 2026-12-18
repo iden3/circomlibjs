@@ -12,9 +12,9 @@ describe("Poseidon test", function () {
     this.timeout(10000000);
 
     before(async () => {
-        poseidonOpt = await buildPoseidonOpt();
-        poseidonReference = await buildPoseidonReference();
-        poseidonWasm = await buildPoseidonWasm();
+        poseidonOpt = await buildPoseidonOpt("bn128");
+        poseidonReference = await buildPoseidonReference("bn128");
+        poseidonWasm = await buildPoseidonWasm("bn128");
     });
 
     it("Should check constrain reference implementation poseidonperm_x5_254_3", async () => {
@@ -207,6 +207,110 @@ describe("Poseidon test", function () {
                     assert(poseidonWasm.F.eq(poseidonWasm.F.e(testvectors[i].expected[j]), res3[j]));
                 }
             }
+        }
+    });
+});
+
+describe("Poseidon test bls12381", function () {
+    let poseidonOpt;
+    let poseidonReference;
+    let poseidonWasm;
+    this.timeout(10000000);
+
+    // Test vectors of the reference implementation
+    // https://extgit.iaik.tugraz.at/krypto/hadeshash/-/blob/master/code/test_vectors.txt
+    // The input is the whole state: the first element is the initial state and the rest the inputs.
+    const referenceVectors = {
+        poseidonperm_x5_255_3: {
+            inputs: [1, 2],
+            initState: 0,
+            expected: [
+                "0x28ce19420fc246a05553ad1e8c98f5c9d67166be2c18e9e4cb4b4e317dd2a78a",
+                "0x51f3e312c95343a896cfd8945ea82ba956c1118ce9b9859b6ea56637b4b1ddc4",
+                "0x3b2b69139b235626a0bfb56c9527ae66a7bf486ad8c11c14d1da0c69bbe0f79a"
+            ]
+        },
+        poseidonperm_x5_255_5: {
+            inputs: [1, 2, 3, 4],
+            initState: 0,
+            expected: [
+                "0x2a918b9c9f9bd7bb509331c81e297b5707f6fc7393dcee1b13901a0b22202e18",
+                "0x65ebf8671739eeb11fb217f2d5c5bf4a0c3f210e3f3cd3b08b5db75675d797f7",
+                "0x2cc176fc26bc70737a696a9dfd1b636ce360ee76926d182390cdb7459cf585ce",
+                "0x4dc4e29d283afd2a491fe6aef122b9a968e74eff05341f3cc23fda1781dcb566",
+                "0x03ff622da276830b9451b88b85e6184fd6ae15c8ab3ee25a5667be8592cce3b1"
+            ]
+        }
+    };
+
+    before(async () => {
+        poseidonOpt = await buildPoseidonOpt("bls12381");
+        poseidonReference = await buildPoseidonReference("bls12381");
+        poseidonWasm = await buildPoseidonWasm("bls12381");
+    });
+
+    for (const name of Object.keys(referenceVectors)) {
+        it("Should check constrain reference implementation " + name, async () => {
+            const {inputs, initState, expected} = referenceVectors[name];
+            for (const poseidon of [poseidonReference, poseidonOpt, poseidonWasm]) {
+                const F = poseidon.F;
+
+                const res = poseidon(inputs);
+                assert(F.eq(F.e(expected[0]), res));
+
+                const state = poseidon(inputs, initState, expected.length);
+                assert.equal(state.length, expected.length);
+                for (let i=0; i<expected.length; i++) {
+                    assert(F.eq(F.e(expected[i]), state[i]));
+                }
+            }
+        });
+    }
+
+    it("Should the three implementations be the same for any number of inputs", async () => {
+        const F = poseidonWasm.F;
+        for (let n=1; n<=16; n++) {
+            const inp = [];
+            for (let i=0; i<n; i++) inp.push(F.e(-1 - i*i));
+            for (const st of [0, 17]) {
+                const nOut = n + 1;
+                const res1 = poseidonReference(inp, st, nOut);
+                const res2 = poseidonOpt(inp, st, nOut);
+                const res3 = poseidonWasm(inp, st, nOut);
+                for (let i=0; i<nOut; i++) {
+                    assert(F.eq(res1[i], res2[i]), `n=${n} st=${st} out=${i}`);
+                    assert(F.eq(res2[i], res3[i]), `n=${n} st=${st} out=${i}`);
+                }
+                assert(F.eq(res1[0], poseidonReference(inp, st)));
+                assert(F.eq(res1[0], poseidonOpt(inp, st)));
+                assert(F.eq(res1[0], poseidonWasm(inp, st)));
+            }
+        }
+    });
+
+    it("Should check state and nOuts", async () => {
+        const F = poseidonWasm.F;
+        const inp = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16];
+        const st = 0;
+        const nOut = 17;
+        const res1 = poseidonReference(inp, st, nOut);
+        const res2 = poseidonOpt(inp, st, nOut);
+        const res3 = poseidonWasm(inp, st, nOut);
+        for (let i=0; i<nOut; i++) {
+            assert(F.eq(res1[i], res2[i]));
+            assert(F.eq(res2[i], res3[i]));
+        }
+    });
+
+    it("Should reduce the inputs modulo the field of bls12381", async () => {
+        const r = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001n;
+        for (const poseidon of [poseidonReference, poseidonOpt, poseidonWasm]) {
+            const F = poseidon.F;
+            assert.equal(F.p, r);
+            assert(F.eq(poseidon([1, 2]), poseidon([r + 1n, r + 2n])));
+            // This is a different element in bls12381 and in bn128
+            const bn128r = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
+            assert(!F.eq(poseidon([1, 2]), poseidon([bn128r + 1n, 2])));
         }
     });
 });

@@ -1,4 +1,5 @@
-import {getCurveFromName, Scalar} from "ffjavascript";
+import {Scalar} from "ffjavascript";
+import { buildCurve } from "./curves.js";
 
 import {keccak_256} from "@noble/hashes/sha3";
 import {bytesToHex} from '@noble/hashes/utils';
@@ -7,9 +8,9 @@ import {bytesToHex} from '@noble/hashes/utils';
 const SEED = "mimc";
 const NROUNDS = 91;
 
-export default async function buildMimc7() {
-    const bn128 = await getCurveFromName("bn128", true);
-    return new Mimc7(bn128.Fr);
+export default async function buildMimc7(curveName) {
+    const curve = await buildCurve(curveName);
+    return new Mimc7(curve.Fr);
 }
 
 

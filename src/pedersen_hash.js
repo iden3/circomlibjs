@@ -7,8 +7,8 @@ const GENPOINT_PREFIX = "PedersenGenerator";
 const windowSize = 4;
 const nWindowsPerSegment = 50;
 
-export default async function buildPedersenHash() {
-    const babyJub = await buildBabyJub();
+export default async function buildPedersenHash(curveName) {
+    const babyJub = await buildBabyJub(curveName);
     return new PedersenHash(babyJub);
 }
 
@@ -16,14 +16,15 @@ class PedersenHash {
 
     constructor(babyJub) {
         this.babyJub = babyJub;
-        this.bases = [];
+        // The bases of each type of hash: bases[baseHashType][pointIdx]
+        this.bases = {};
     }
 
     baseHash(type, S) {
         if (type == "blake") {
             return Buffer.from(blake256(S));
         } else if (type == "blake2b") {
-            return Buffer.from(blake2b(Buffer.from(S)));
+            return Buffer.from(blake2b(Buffer.from(S), {dkLen: 32}));
         }
     }
 
@@ -78,7 +79,9 @@ class PedersenHash {
 
     getBasePoint(baseHashType, pointIdx) {
         const babyJub = this.babyJub;
-        if (this.bases[pointIdx]) return this.bases[pointIdx];
+        if (!this.bases[baseHashType]) this.bases[baseHashType] = [];
+        const bases = this.bases[baseHashType];
+        if (bases[pointIdx]) return bases[pointIdx];
         let p= null;
         let tryIdx = 0;
         while (p==null) {
@@ -95,7 +98,7 @@ class PedersenHash {
             throw new Error("Point not in curve");
         }
 
-        this.bases[pointIdx] = p8;
+        bases[pointIdx] = p8;
         return p8;
     }
 

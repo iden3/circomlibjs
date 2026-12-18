@@ -5,8 +5,9 @@
 import Contract from "./evmasm.js";
 import {bytesToHex} from "@noble/hashes/utils";
 import {keccak_256} from "@noble/hashes/sha3";
+import { getCurveParams } from "./curves.js";
 
-export function createCode(seed, n) {
+export function createCode(seed, n, curveName) {
 
     let ci = keccak_256(seed);
 
@@ -26,7 +27,7 @@ export function createCode(seed, n) {
     C.invalid();
 
     C.label("start");
-    C.push("0x30644e72e131a029b85045b68181585d2833e84879b9709143e1f593f0000001");  // q
+    C.push(getCurveParams(curveName).r);  // q
     C.push("0x44");
     C.mload();          // k q
     C.push("0x04");

@@ -18,7 +18,7 @@ describe("EdDSA js test", function () {
     this.timeout(100000);
 
     before(async () => {
-        eddsa = await buildEddsa();
+        eddsa = await buildEddsa("bn128");
     });
 
 
@@ -163,5 +163,147 @@ describe("EdDSA js test", function () {
 
         const uSignature = eddsa.unpackSignature(pSignature);
         assert(eddsa.verifyMiMCSponge(msg, uSignature, pubKey));
+    });
+});
+
+describe("EdDSA js test bls12381", function () {
+
+    let eddsa;
+    let F;
+    let jubjub;
+    let prvKey;
+    let pubKey;
+    let msgBuf;
+    let msg;
+    this.timeout(100000);
+
+    before(async () => {
+        eddsa = await buildEddsa("bls12381");
+        jubjub = eddsa.babyJub;
+        F = jubjub.F;
+
+        prvKey = fromHexString("0001020304050607080900010203040506070809000102030405060708090001");
+        pubKey = eddsa.prv2pub(prvKey);
+
+        msgBuf = fromHexString("00010203040506070809");
+        msg = F.e(Scalar.fromRprLE(fromHexString("000102030405060708090000"), 0));
+    });
+
+    // A valid signature must not be valid for anything else
+    function checkTampered(verify, m, m2, sig) {
+        const prvKey2 = fromHexString("0101020304050607080900010203040506070809000102030405060708090001");
+
+        assert(verify(m, sig, pubKey));
+        assert(!verify(m2, sig, pubKey));
+        assert(!verify(m, sig, eddsa.prv2pub(prvKey2)));
+        assert(!verify(m, {R8: sig.R8, S: Scalar.add(sig.S, 1)}, pubKey));
+        assert(!verify(m, {R8: sig.R8, S: Scalar.add(sig.S, jubjub.subOrder)}, pubKey));
+        assert(!verify(m, {R8: jubjub.addPoint(sig.R8, sig.R8), S: sig.S}, pubKey));
+        assert(!verify(m, {R8: [sig.R8[0], F.add(sig.R8[1], F.one)], S: sig.S}, pubKey));
+        assert(!verify(m, sig, [pubKey[0], F.add(pubKey[1], F.one)]));
+    }
+
+    function checkPacked(sig) {
+        const pSignature = eddsa.packSignature(sig);
+        assert.equal(pSignature.length, 64);
+        const uSignature = eddsa.unpackSignature(pSignature);
+        assert(F.eq(uSignature.R8[0], sig.R8[0]));
+        assert(F.eq(uSignature.R8[1], sig.R8[1]));
+        assert(Scalar.eq(uSignature.S, sig.S));
+        return uSignature;
+    }
+
+    it("Should be built over JubJub", () => {
+        assert.equal(jubjub.curveName, "bls12381");
+        assert.equal(jubjub.name, "jubjub");
+        assert.equal(eddsa.pedersenHash.babyJub.name, "jubjub");
+    });
+
+    it("Should the public key be a point of the subgroup", () => {
+        assert(jubjub.inSubgroup(pubKey));
+
+        // The value is the one given by this implementation: it only detects changes.
+        assert(F.eq(pubKey[0], F.e("23879368897323564401372237880776053823533183790770535500062702199312253843346")));
+        assert(F.eq(pubKey[1], F.e("46382441560549725162064467098166135498687384095112579783421950031562046514545")));
+
+        const pPubKey = jubjub.packPoint(pubKey);
+        const uPubKey = jubjub.unpackPoint(pPubKey);
+        assert(F.eq(uPubKey[0], pubKey[0]));
+        assert(F.eq(uPubKey[1], pubKey[1]));
+    });
+
+    it("Sign (using Pedersen) a single 10 bytes from 0 to 9", () => {
+        const signature = eddsa.signPedersen(prvKey, msgBuf);
+        assert(jubjub.inSubgroup(signature.R8));
+        assert(Scalar.lt(signature.S, jubjub.subOrder));
+
+        const uSignature = checkPacked(signature);
+        assert(eddsa.verifyPedersen(msgBuf, uSignature, pubKey));
+
+        checkTampered(eddsa.verifyPedersen.bind(eddsa), msgBuf, fromHexString("00010203040506070808"), signature);
+    });
+
+    it("Sign (using Mimc7) a single 10 bytes from 0 to 9", () => {
+        const signature = eddsa.signMiMC(prvKey, msg);
+        assert(jubjub.inSubgroup(signature.R8));
+        assert(Scalar.lt(signature.S, jubjub.subOrder));
+
+        const uSignature = checkPacked(signature);
+        assert(eddsa.verifyMiMC(msg, uSignature, pubKey));
+
+        checkTampered(eddsa.verifyMiMC.bind(eddsa), msg, F.add(msg, F.one), signature);
+    });
+
+    it("Sign (using Poseidon) a single 10 bytes from 0 to 9", () => {
+        const signature = eddsa.signPoseidon(prvKey, msg);
+        assert(jubjub.inSubgroup(signature.R8));
+        assert(Scalar.lt(signature.S, jubjub.subOrder));
+
+        const uSignature = checkPacked(signature);
+        assert(eddsa.verifyPoseidon(msg, uSignature, pubKey));
+
+        checkTampered(eddsa.verifyPoseidon.bind(eddsa), msg, F.add(msg, F.one), signature);
+    });
+
+    it("Sign (using mimcsponge) a single 10 bytes from 0 to 9", () => {
+        const signature = eddsa.signMiMCSponge(prvKey, msg);
+        assert(jubjub.inSubgroup(signature.R8));
+        assert(Scalar.lt(signature.S, jubjub.subOrder));
+
+        const uSignature = checkPacked(signature);
+        assert(eddsa.verifyMiMCSponge(msg, uSignature, pubKey));
+
+        checkTampered(eddsa.verifyMiMCSponge.bind(eddsa), msg, F.add(msg, F.one), signature);
+    });
+
+    it("Should a signature not be valid with other hash", () => {
+        const signature = eddsa.signPoseidon(prvKey, msg);
+        assert(eddsa.verifyPoseidon(msg, signature, pubKey));
+        assert(!eddsa.verifyMiMC(msg, signature, pubKey));
+        assert(!eddsa.verifyMiMCSponge(msg, signature, pubKey));
+    });
+
+    // The values are the ones given by this implementation: they only detect changes.
+    it("Should not change the signatures", () => {
+        assert.equal(toHexString(eddsa.packSignature(eddsa.signPedersen(prvKey, msgBuf))), ""+
+            "b86e945c468cd6f3a1bd4b76b3bb3fe995efb0cf6a2620c28474e7c3d764cc91"+
+            "a865a30dbf0534886cdb34bab5f4b3e133ca1caa5340314aab4de9ea7612950c");
+        assert.equal(toHexString(eddsa.packSignature(eddsa.signMiMC(prvKey, msg))), ""+
+            "4cb49ef6c8c06e5e98b0cc32a8fe6b5df36115115ab0834002fc0eb72cdb1d5c"+
+            "c1d3b78d859702c70f961ee28039f4454baa053aaf2b2a4264f425bf0ba2ea0b");
+        assert.equal(toHexString(eddsa.packSignature(eddsa.signPoseidon(prvKey, msg))), ""+
+            "4cb49ef6c8c06e5e98b0cc32a8fe6b5df36115115ab0834002fc0eb72cdb1d5c"+
+            "3c5706b25f249675f5dce8fefe0e8180659ccebeaee66f2c77c708158dfced0a");
+        assert.equal(toHexString(eddsa.packSignature(eddsa.signMiMCSponge(prvKey, msg))), ""+
+            "4cb49ef6c8c06e5e98b0cc32a8fe6b5df36115115ab0834002fc0eb72cdb1d5c"+
+            "44ae96437fb59fd849a356a232f0afe5ab48e34e6c5eeaf5877a74bfde46d40a");
+    });
+
+    it("Should a signature of bn128 not be valid", async () => {
+        const eddsaBn128 = await buildEddsa("bn128");
+        const signature = eddsaBn128.signPoseidon(prvKey, eddsaBn128.F.e(F.toObject(msg)));
+        const S = signature.S;
+        const R8 = [F.e(eddsaBn128.F.toObject(signature.R8[0])), F.e(eddsaBn128.F.toObject(signature.R8[1]))];
+        assert(!eddsa.verifyPoseidon(msg, {R8, S}, pubKey));
     });
 });

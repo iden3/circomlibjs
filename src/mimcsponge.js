@@ -1,13 +1,14 @@
-import { Scalar, getCurveFromName } from "ffjavascript";
+import { Scalar } from "ffjavascript";
+import { buildCurve } from "./curves.js";
 import {bytesToHex} from "@noble/hashes/utils";
 import {keccak_256} from "@noble/hashes/sha3";
 
 const SEED = "mimcsponge";
 const NROUNDS = 220;
 
-export default async function buildMimcSponge() {
-    const bn128 = await getCurveFromName("bn128", true);
-    return new MimcSponge(bn128.Fr);
+export default async function buildMimcSponge(curveName) {
+    const curve = await buildCurve(curveName);
+    return new MimcSponge(curve.Fr);
 }
 
 class MimcSponge {
@@ -21,7 +22,7 @@ class MimcSponge {
         if (typeof seed === "undefined") seed = SEED;
         const c = "0x" + bytesToHex(keccak_256(seed+"_iv"));
         const cn = Scalar.e(c);
-        const iv = cn.mod(F.p);
+        const iv = Scalar.mod(cn, F.p);
         return iv;
     };
 

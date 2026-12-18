@@ -1,7 +1,13 @@
 import buildMimcSponge from "./mimcsponge.js";
 
+if (process.argv.length < 3) {
+    console.log("Usage: node mimcsponge_printconstants.js curve");
+    console.log("curve is bls12381 (recommended) or bn128");
+    process.exit(1);
+}
+
 async function run() {
-    const mimcsponge = await buildMimcSponge();
+    const mimcsponge = await buildMimcSponge(process.argv[2]);
     const nRounds = 220;
     let S = "[\n";
     const cts = mimcsponge.getConstants();

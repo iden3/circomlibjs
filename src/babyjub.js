@@ -1,28 +1,34 @@
-import { getCurveFromName, Scalar }  from "ffjavascript";
+import { Scalar }  from "ffjavascript";
+import { buildCurve, getCurveParams } from "./curves.js";
 
-export default async function buildBabyJub() {
-    const bn128 = await getCurveFromName("bn128", true);
-    return new BabyJub(bn128.Fr);
+// Builds the twisted Edwards curve embedded in the scalar field of the given curve:
+// Baby Jubjub for "bn128" (the default) and JubJub for "bls12381".
+export default async function buildBabyJub(curveName) {
+    const curve = await buildCurve(curveName);
+    return new BabyJub(curve.Fr, getCurveParams(curveName));
 }
 
 class BabyJub {
-    constructor(F) {
+    constructor(F, params) {
+        const jub = params.jub;
         this.F = F;
-        this.p = Scalar.fromString("21888242871839275222246405745257275088548364400416034343698204186575808495617");
+        this.curveName = params.name;
+        this.name = jub.name;
+        this.p = F.p;
         this.pm1d2 = Scalar.div(Scalar.sub(this.p, Scalar.e(1)),  Scalar.e(2));
 
         this.Generator = [
-            F.e("995203441582195749578291179787384436505546430278305826713579947235728471134"),
-            F.e("5472060717959818805561601436314318772137091100104008585924551046643952123905")
+            F.e(jub.Generator[0]),
+            F.e(jub.Generator[1])
         ];
         this.Base8 = [
-            F.e("5299619240641551281634865583518297030282874472190772894086521144482721001553"),
-            F.e("16950150798460657717958625567821834550301663161624707787222815936182638968203")
+            F.e(jub.Base8[0]),
+            F.e(jub.Base8[1])
         ];
-        this.order = Scalar.fromString("21888242871839275222246405745257275088614511777268538073601725287587578984328");
+        this.order = Scalar.fromString(jub.order);
         this.subOrder = Scalar.shiftRight(this.order, 3);
-        this.A = F.e("168700");
-        this.D = F.e("168696");
+        this.A = F.e(jub.A);
+        this.D = F.e(jub.D);
     }
 
 

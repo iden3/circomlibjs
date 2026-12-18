@@ -1,3 +1,5 @@
+export { getCurveParams, normalizeCurveName } from "./src/curves.js";
+
 export {default as buildBabyjub} from "./src/babyjub.js";
 export {default as buildEddsa} from "./src/eddsa.js";
 export {default as evmasm} from "./src/evmasm.js";

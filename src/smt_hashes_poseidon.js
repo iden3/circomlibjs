@@ -1,17 +1,16 @@
 import { buildPoseidon } from "./poseidon_wasm.js";
-import { getCurveFromName }  from "ffjavascript";
 
 
-export default async function getHashes() {
-    const bn128 = await getCurveFromName("bn128", true);
-    const poseidon = await buildPoseidon();
+export default async function getHashes(curveName) {
+    const poseidon = await buildPoseidon(curveName);
+    const F = poseidon.F;
     return {
         hash0: function (left, right) {
             return poseidon([left, right]);
         },
         hash1: function(key, value) {
-            return poseidon([key, value, bn128.Fr.one]);
+            return poseidon([key, value, F.one]);
         },
-        F: bn128.Fr
+        F: F
     }
 }
