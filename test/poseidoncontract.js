@@ -7,7 +7,7 @@ const { ethers } = pkg;
 const assert = chai.assert;
 const log = (msg) => { if (process.env.MOCHA_VERBOSE) console.log(msg); };
 
-const NOT_IN_FIELD = "Some input not in the field";
+const NOT_IN_FIELD = "Input not in the field";
 
 async function assertRevertsNotInField(promise) {
     try {
@@ -98,27 +98,27 @@ describe("Poseidon Smart contract test", function () {
         const C6CodeHash = ethers.keccak256(C6Code);
         assert.equal(
             C1CodeHash,
-            "0x4a2cc2d2ce3da4b8c2ae30accaf025d2af8945683872f5028ac4ba12b5316c9e"
+            "0x3ef86ed292cc187661b11295c432bcd11c307d8c40365c55cf75c2415964e226"
         );
         assert.equal(
             C2CodeHash,
-            "0x1b056f28e22ad765259941681581085be1a9422625b22110466bae47a80ffe1f"
+            "0x6a9ac8279333caf5f817cd74f1d6918007f1facf1923358ec46d4a6376b8a34f"
         );
         assert.equal(
             C3CodeHash,
-            "0x3b0e5a52917ff2cedc650c4aadb3870a5a50ef526313b97a35d975c7f6b2c1bf"
+            "0xb0d6d32829cfca7d4d641b57d27296afdf901ffce61d2f373efb9ed1dd34bee5"
         );
         assert.equal(
             C4CodeHash,
-            "0x78b654b6ea6e3d1832170e2abfa52cb3fecc5dae0f5b90a07774f14886d404fa"
+            "0x59e3d7ecd0bb71f3cbecbf3b771820f964b71019cd708c285b0407c487287ed7"
         );
         assert.equal(
             C5CodeHash,
-            "0x8a406c472ae4e6eb77e306e3813152ed121ce398c577346ab27e0eaa8e6e65db"
+            "0x57765a5f807651dee6afaa648d1e66d93e38d8000401441e6f3df660e8f8f6af"
         );
         assert.equal(
             C6CodeHash,
-            "0x8cdd187461a9f343fe805dcaf0ed881a229718b3ebca442eb1d4c344a8004701"
+            "0x13dc7547f8c25e0120f9aaf42a8d432bda56521de4bc8e27e442709b6ac48af7"
         );
     });
 

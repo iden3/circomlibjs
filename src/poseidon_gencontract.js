@@ -167,7 +167,7 @@ export function createCode(nInputs, curveName) {
         C.and();                // ok, in[0]..in[nInputs-1], q
     }
     C.jmpi("inputsOk");         // in[0]..in[nInputs-1], q
-    revertWithReason("Some input not in the field");
+    revertWithReason("Input not in the field");
     C.label("inputsOk");
 
     C.push(0);
