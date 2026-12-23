@@ -7,6 +7,25 @@ const { ethers } = pkg;
 const assert = chai.assert;
 const log = (msg) => { if (process.env.MOCHA_VERBOSE) console.log(msg); };
 
+const NOT_IN_FIELD = "Some input not in the field";
+
+async function assertRevertsNotInField(promise) {
+    try {
+        await promise;
+    } catch (err) {
+        const data = err.data ?? err.info?.error?.data;
+        if (typeof data === "string" && data.startsWith("0x08c379a0")) {
+            const [reason] = ethers.AbiCoder.defaultAbiCoder()
+                .decode(["string"], "0x" + data.slice(10));
+            assert.equal(reason, NOT_IN_FIELD);
+        } else {
+            assert.include(err.message, NOT_IN_FIELD);
+        }
+        return;
+    }
+    assert.fail("Expected the call to revert");
+}
+
 describe("Poseidon Smart contract test", function () {
     let testrpc;
     let web3;
@@ -79,27 +98,27 @@ describe("Poseidon Smart contract test", function () {
         const C6CodeHash = ethers.keccak256(C6Code);
         assert.equal(
             C1CodeHash,
-            "0x6086de4ac21c89a98c65d2c8aa22a52018839944302ee65a57d17e6cd05962e3"
+            "0x4a2cc2d2ce3da4b8c2ae30accaf025d2af8945683872f5028ac4ba12b5316c9e"
         );
         assert.equal(
             C2CodeHash,
-            "0x227d73043a7f0d27c6748154ca6eadfc134d3f775ba1500daf07a1e0c342eabc"
+            "0x1b056f28e22ad765259941681581085be1a9422625b22110466bae47a80ffe1f"
         );
         assert.equal(
             C3CodeHash,
-            "0x2e1debce261e8d21c6cd2ca10e56f03cc44c3ac0c68e86cfa38359de894fa78e"
+            "0x3b0e5a52917ff2cedc650c4aadb3870a5a50ef526313b97a35d975c7f6b2c1bf"
         );
         assert.equal(
             C4CodeHash,
-            "0x5fc978a5e74c6c2f2585067c7280478d2d4d289e76ea6b721d3a6ffd17b95a0a"
+            "0x78b654b6ea6e3d1832170e2abfa52cb3fecc5dae0f5b90a07774f14886d404fa"
         );
         assert.equal(
             C5CodeHash,
-            "0x429fad904244ef14d1018e233617173776442eeae30d3c35fba1d880689d2ade"
+            "0x8a406c472ae4e6eb77e306e3813152ed121ce398c577346ab27e0eaa8e6e65db"
         );
         assert.equal(
             C6CodeHash,
-            "0x3e7a2a5573a6f467ddbbb010ea85cae64a5ce785a3f6732f8b0216be83b85bde"
+            "0x8cdd187461a9f343fe805dcaf0ed881a229718b3ebca442eb1d4c344a8004701"
         );
     });
 
@@ -137,6 +156,28 @@ describe("Poseidon Smart contract test", function () {
         const res = await poseidon6["poseidon(uint256[6])"]([1, 2, 0, 0, 0, 0]);
         const res2 = poseidon([1, 2, 0, 0, 0, 0]);
         assert.equal(res.toString(), poseidon.F.toString(res2));
+    });
+
+    it("Should accept inputs equal to q-1", async () => {
+        const r = poseidon.F.p;
+        const inp = [r - 1n, r - 1n];
+        const res = await poseidon2["poseidon(uint256[2])"](inp);
+        assert.equal(res.toString(), poseidon.F.toString(poseidon(inp)));
+    });
+
+    it("Should revert if any input is not in the field", async () => {
+        const r = poseidon.F.p;
+        const outOfField = [r, r + 1n, 2n ** 256n - 1n];
+
+        for (const v of outOfField) {
+            await assertRevertsNotInField(poseidon1["poseidon(uint256[1])"]([v]));
+            await assertRevertsNotInField(poseidon2["poseidon(uint256[2])"]([v, 1]));
+            await assertRevertsNotInField(poseidon2["poseidon(uint256[2])"]([1, v]));
+            await assertRevertsNotInField(poseidon6["poseidon(uint256[6])"]([1, 2, 3, 4, 5, v]));
+            await assertRevertsNotInField(
+                poseidon1["poseidon(bytes32[1])"]([ethers.toBeHex(v, 32)])
+            );
+        }
     });
 
 });
@@ -178,6 +219,14 @@ describe("Poseidon Smart contract test bls12381", function () {
             }
         });
     }
+
+    it("Should revert if any input is not in the field", async () => {
+        const r = poseidon.F.p;
+        for (const v of [r, r + 1n, 2n ** 256n - 1n]) {
+            await assertRevertsNotInField(contracts[1]["poseidon(uint256[1])"]([v]));
+            await assertRevertsNotInField(contracts[3]["poseidon(uint256[3])"]([1, v, 3]));
+        }
+    });
 
     it("Should calculate the test vector of the reference implementation", async () => {
         // poseidonperm_x5_255_3
