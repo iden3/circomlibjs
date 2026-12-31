@@ -1,6 +1,7 @@
 import chai from "chai";
 const assert = chai.assert;
 
+import { blake256 } from "@noble/hashes/blake1";
 import buildPedersenHash from "../src/pedersen_hash.js";
 
 function buff2hex(buff) {
@@ -107,8 +108,46 @@ describe("Pedersen Hash test bls12381", function () {
         const msg = (new TextEncoder()).encode("Hello");
 
         const res2 = pedersen.hash(msg);
-        assert.equal(buff2hex(res2),  "7f1498a08e13d0e77660a9bd1ccc64784eb381d8786958eb9fb01fdab414c46b");
+        assert.equal(buff2hex(res2),  "67fe1d601960d0f9c5a683a249114d07996238d73d274b3fa91bd13d7ee2cd48");
     });
+});
+
+// The bases come from a hash of 256 bits: the 256th bit is the sign of x and the others are y.
+// The field of bn128 has 254 bits, so the 255th bit can not be one and it is set to 0.
+// The field of bls12381 has 255 bits, so the 255th bit is part of y and it is kept.
+describe("Pedersen Hash 255th bit of the hash of the bases", function () {
+    this.timeout(100000);
+
+    // The hash of the first try of the base 3 has the 255th bit set, and in the two curves
+    // it gives a point with the bit and without it.
+    const idx = 3;
+    const pad = (i) => String(i).padStart(32, "0");
+
+    for (const [curveName, kept] of [["bn128", false], ["bls12381", true]]) {
+        it("Should " + (kept ? "keep" : "set to 0") + " the bit in " + curveName, async () => {
+            const pedersen = await buildPedersenHash(curveName);
+            const babyJub = pedersen.babyJub;
+            const F = babyJub.F;
+            const eq = (P, Q) => F.eq(P[0], Q[0]) && F.eq(P[1], Q[1]);
+
+            const h = blake256((new TextEncoder()).encode("PedersenGenerator_" + pad(idx) + "_" + pad(0)));
+            assert.equal(h[31] & 0x40, 0x40);
+            const hCleared = Uint8Array.from(h);
+            hCleared[31] = hCleared[31] & 0xBF;
+
+            const withBit = babyJub.unpackPoint(Uint8Array.from(h));
+            const withoutBit = babyJub.unpackPoint(hCleared);
+            assert(withBit != null);
+            assert(withoutBit != null);
+
+            const base = pedersen.getBasePoint("blake", idx);
+            assert(eq(base, babyJub.mulPointEscalar(kept ? withBit : withoutBit, 8)));
+            assert(!eq(base, babyJub.mulPointEscalar(kept ? withoutBit : withBit, 8)));
+
+            // Only in bls12381 the y of the point that gives the base has the 255th bit
+            assert.equal(F.toObject((kept ? withBit : withoutBit)[1]) >> 254n, kept ? 1n : 0n);
+        });
+    }
 });
 
 describe("Pedersen Hash with the two hashes of the bases", function () {
