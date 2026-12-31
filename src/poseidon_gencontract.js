@@ -73,6 +73,28 @@ export function createCode(nInputs, curveName) {
         C.pop();      // newst, q
     }
 
+    // revert(reason) encoded as the standard Error(string) payload.
+    // Scratch memory 0x00-0x80 is clobbered, which is harmless because we revert.
+    function revertWithReason(reason) {
+        const bytes = new TextEncoder().encode(reason);
+        if (bytes.length > 32) throw new Error("Revert reason must fit in 32 bytes");
+        C.push("0x08c379a0");               // Error(string) selector
+        C.push(0x00);
+        C.mstore();                         // mem[0x1c..0x20] = selector
+        C.push(0x20);
+        C.push(0x20);
+        C.mstore();                         // offset of the string
+        C.push(bytes.length);
+        C.push(0x40);
+        C.mstore();                         // length of the string
+        C.push("0x" + bytesToHex(bytes).padEnd(64, "0"));
+        C.push(0x60);
+        C.mstore();                         // the string itself, left aligned
+        C.push(0x64);                       // 4 + 32 + 32 + 32
+        C.push(0x1c);
+        C.revert();
+    }
+
     function mix() {
         C.label("mix");
         for (let i=0; i<t; i++) {
@@ -134,6 +156,19 @@ export function createCode(nInputs, curveName) {
         C.push(0x04+(0x20*(nInputs-i-1)));
         C.calldataload();
     }
+
+    // Check that every input is inside the prime field (input < q).
+    // Stack: in[0] .. in[nInputs-1], q
+    C.push(1);                  // ok, in[0]..in[nInputs-1], q
+    for (let i=0; i<nInputs; i++) {
+        C.dup(nInputs+1);       // q, ok, in[0]..in[nInputs-1], q
+        C.dup(i+2);             // in[i], q, ok, in[0]..in[nInputs-1], q
+        C.lt();                 // in[i]<q, ok, in[0]..in[nInputs-1], q
+        C.and();                // ok, in[0]..in[nInputs-1], q
+    }
+    C.jmpi("inputsOk");         // in[0]..in[nInputs-1], q
+    revertWithReason("Input not in the field");
+    C.label("inputsOk");
 
     C.push(0);
 
