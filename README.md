@@ -61,7 +61,7 @@ This is what the name of the curve selects:
 | Subgroup order | `2736030358979909402780800718157159386076813972158567259200215660948447373041` | `6554484396890773809930967563523245729705921265872317281365359162392183254199` |
 | Poseidon       | constants of `src/poseidon_constants.js`      | constants of `src/poseidon_constants_bls12381.js` |
 | MiMC7, MiMCSponge | constants reduced modulo the field         | the same constants reduced modulo the field       |
-| Pedersen hash  | bases in Baby Jubjub                          | bases in JubJub, derived in the same way          |
+| Pedersen hash  | bases in Baby Jubjub                          | bases in JubJub, derived in the same way but keeping the 255th bit of the hash |
 
 `buildBabyjub("bls12381")` returns JubJub with the same interface as Baby Jubjub. Its `Generator` is the point
 of order `8*l` with `y = 11` and `Base8 = 8*Generator`. All the parameters are in `src/curves.js`.
@@ -78,6 +78,10 @@ node tools/poseidon_optimize_constants.js bls12381
 
 The points are packed the same way in the two curves: the `y` coordinate and, in the last bit, if `x` is greater
 than `(p-1)/2`. This is not the encoding of the points of JubJub that Zcash uses.
+
+The bases of the Pedersen hash are points unpacked from a hash of 256 bits. The field of `bn128` has 254 bits, so
+the 255th bit of the hash is set to 0. The field of `bls12381` has 255 bits, so there the bit is part of `y` and
+it is kept.
 
 The circuits must be compiled for the same curve and with the same parameters. These programs print the ones that
 are written in the circuits:

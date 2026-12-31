@@ -518,7 +518,9 @@ class PedersenHash {
         while (p==null) {
             const S = GENPOINT_PREFIX + "_" + this.padLeftZeros(pointIdx, 32) + "_" + this.padLeftZeros(tryIdx, 32);
             const h = this.baseHash(baseHashType, S);
-            h[31] = h[31] & 0xBF;  // Set 255th bit to 0 (256th is the signal and 254th is the last possible bit to 1)
+            // The 256th bit is the sign. In bn128 the field has 254 bits: the 255th bit can not be one
+            // and it is set to 0. In bls12381 the field has 255 bits and the 255th bit is kept.
+            if (babyJub.curveName == "bn128") h[31] = h[31] & 0xBF;
             p = babyJub.unpackPoint(h);
             tryIdx++;
         }

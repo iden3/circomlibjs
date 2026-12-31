@@ -287,7 +287,7 @@ describe("EdDSA js test bls12381", function () {
     it("Should not change the signatures", () => {
         assert.equal(toHexString(eddsa.packSignature(eddsa.signPedersen(prvKey, msgBuf))), ""+
             "b86e945c468cd6f3a1bd4b76b3bb3fe995efb0cf6a2620c28474e7c3d764cc91"+
-            "a865a30dbf0534886cdb34bab5f4b3e133ca1caa5340314aab4de9ea7612950c");
+            "7bd83e130a80d716a69879d6683c759e20cd9aa2d25894524fb7dae07d4b7508");
         assert.equal(toHexString(eddsa.packSignature(eddsa.signMiMC(prvKey, msg))), ""+
             "4cb49ef6c8c06e5e98b0cc32a8fe6b5df36115115ab0834002fc0eb72cdb1d5c"+
             "c1d3b78d859702c70f961ee28039f4454baa053aaf2b2a4264f425bf0ba2ea0b");
